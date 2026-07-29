@@ -1,0 +1,30 @@
+# 可选覆盖：把本项目加入线上 PostgreSQL / Qdrant 所在 Docker 网络
+#
+# 用法：
+#   1. docker network ls 确认网络名
+#   2. 在 .env 设置 CHAT_INFRA_NETWORK=<网络名>
+#   3. .env 连接串使用该网络内主机名，例如：
+#        CHAT_DATABASE_URL=postgresql+psycopg://user:pass@postgres:5432/chat
+#        CHAT_QDRANT_URL=http://qdrant:6333
+#   4. docker compose -f docker-compose.yml -f docker-compose.infra.yml up -d --build
+
+services:
+  migrate:
+    networks:
+      - app
+      - infra
+
+  api:
+    networks:
+      - app
+      - infra
+
+  worker:
+    networks:
+      - app
+      - infra
+
+networks:
+  infra:
+    name: ${CHAT_INFRA_NETWORK:?请在 .env 设置 CHAT_INFRA_NETWORK 为线上 postgres/qdrant 所在网络名}
+    external: true

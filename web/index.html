@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企微/个微仿真假聊系统</title>
+<link rel="stylesheet" href="/web/style.css?v=20260724-chat-bg">
+</head>
+<body>
+
+<!-- ── 首次访问用户标识 ──────────────────────────── -->
+<div class="modal user-gate" id="modalUserIdentity">
+  <div class="modal-box user-gate-box" role="dialog" aria-modal="true" aria-labelledby="userIdentityTitle">
+    <div class="modal-title" id="userIdentityTitle">请输入用户标识</div>
+    <p class="user-gate-note">该标识用于区分你的对话、知识库和素材数据，首次设置后会保存在当前浏览器。</p>
+    <form id="userIdentityForm" class="form-col">
+      <label for="userIdentityInput">用户唯一标识</label>
+      <input type="text" id="userIdentityInput" maxlength="80" autocomplete="username" autofocus placeholder="例如：姓名、工号或昵称">
+      <div class="user-gate-error" id="userIdentityError" aria-live="polite"></div>
+      <button class="btn primary user-gate-submit" type="submit">进入系统</button>
+    </form>
+  </div>
+</div>
+
+<!-- ── 左侧边栏：对话列表 / 知识库入口 ─────────────── -->
+<aside class="sidebar">
+  <div class="brand">仿真假聊系统</div>
+  <div class="user-indicator"><span>当前用户</span><strong id="currentUserLabel"></strong></div>
+  <div class="side-actions dialogue-side-actions">
+    <button class="btn primary" id="btnNewGenerate">＋ AI 生成对话</button>
+    <button class="btn" id="btnNewBlank">＋ 手工新建</button>
+  </div>
+  <div class="side-actions corpus-side-actions">
+    <label class="btn primary corpus-upload-label" for="fCorpus">＋ 上传语料</label>
+    <input type="file" id="fCorpus" class="corpus-file-input" accept=".txt,.csv,.docx,.xls,.xlsx">
+    <button class="btn" id="btnUploadCorpus" type="button">开始索引</button>
+  </div>
+  <nav class="side-tabs">
+    <button class="side-tab active" data-view="dialogues">对话列表</button>
+    <button class="side-tab" data-view="corpus">知识库</button>
+  </nav>
+  <p class="corpus-side-status muted" id="corpusStatus" aria-live="polite"></p>
+  <ul class="dialogue-list" id="dialogueList"></ul>
+  <ul class="corpus-list" id="corpusList" aria-label="知识库文档列表"></ul>
+</aside>
+
+<!-- ── 主区域 ──────────────────────────────────────── -->
+<main class="main">
+
+  <!-- 空状态 -->
+  <section class="view" id="viewEmpty">
+    <div class="empty">
+      <p>从左侧选择一个对话</p>
+      <p class="muted" style="margin-top:8px">或点击「AI 生成对话 / 手工新建」开始</p>
+    </div>
+  </section>
+
+  <!-- 编辑器 -->
+  <section class="view hidden" id="viewEditor">
+    <div class="editor-pane">
+      <!-- 对话设置 -->
+      <div class="panel" id="panelSettings">
+        <div class="panel-title">
+          对话设置
+          <span class="save-state" id="saveStatus">已保存</span>
+        </div>
+        <div class="settings-block">
+          <div class="settings-row settings-row-2">
+            <div class="setting-field">
+              <span class="setting-label">客户名称</span>
+              <span class="setting-control setting-control-split">
+                <input type="text" id="fTitle" aria-label="客户名称">
+                <input class="avatar-file-input" type="file" id="fCustomerAvatar" accept="image/*">
+                <label class="avatar-picker-button" for="fCustomerAvatar">选择头像</label>
+              </span>
+            </div>
+            <div class="setting-field">
+              <span class="setting-label">我方名称</span>
+              <span class="setting-control setting-control-split">
+                <input type="text" id="fSelfName" maxlength="80" aria-label="我方名称">
+                <input class="avatar-file-input" type="file" id="fSelfAvatar" accept="image/*">
+                <label class="avatar-picker-button" for="fSelfAvatar">选择头像</label>
+              </span>
+            </div>
+          </div>
+          <div class="settings-row settings-row-4">
+            <label class="setting-field">
+              <span class="setting-label">界面</span>
+              <span class="setting-control">
+                <select id="fUiType">
+                  <option value="wechat">个微（微信）</option>
+                  <option value="wecom">企微（企业微信）</option>
+                </select>
+              </span>
+            </label>
+            <label class="setting-field">
+              <span class="setting-label">机型</span>
+              <span class="setting-control">
+                <select id="fDevice"></select>
+              </span>
+            </label>
+            <label class="setting-field">
+              <span class="setting-label">字体大小</span>
+              <span class="setting-control setting-control-unit">
+                <input type="number" id="fMessageFontSize" min="12" max="36" step="1" inputmode="numeric" aria-label="实时预览消息字体大小">
+                <span class="muted">px</span>
+              </span>
+            </label>
+            <label class="setting-field">
+              <span class="setting-label">字体</span>
+              <span class="setting-control">
+                <select id="fMessageFontFamily" aria-label="实时预览消息字体">
+                  <option value="milanting" selected>小米兰亭 Pro</option>
+                  <option value="system">系统默认</option>
+                  <option value="pingfang">苹方</option>
+                  <option value="yahei">微软雅黑</option>
+                  <option value="heiti">黑体</option>
+                  <option value="songti">宋体</option>
+                  <option value="kaiti">楷体</option>
+                </select>
+              </span>
+            </label>
+          </div>
+          <div class="settings-row settings-row-1 wechat-only-field" id="chatBackgroundField">
+            <div class="setting-field">
+              <span class="setting-label">聊天背景</span>
+              <span class="setting-control setting-control-actions">
+                <span class="muted chat-bg-label" id="fChatBackgroundLabel">未选择</span>
+                <input class="avatar-file-input" type="file" id="fChatBackground" accept="image/*">
+                <label class="avatar-picker-button" for="fChatBackground">选择图片</label>
+                <button class="btn sm" type="button" id="btnClearChatBackground">清除</button>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="status-settings">
+          <div class="settings-row settings-row-4">
+            <label class="setting-field">
+              <span class="setting-label">信号</span>
+              <span class="setting-control">
+                <select id="fStatusNetwork">
+                  <option value="4G">4G</option>
+                  <option value="5G" selected>5G</option>
+                  <option value="5GA">5GA</option>
+                  <option value="5G+">5G+</option>
+                </select>
+              </span>
+            </label>
+            <label class="setting-field">
+              <span class="setting-label">运营商</span>
+              <span class="setting-control">
+                <input type="text" id="fStatusCarrier" maxlength="30" placeholder="不显示">
+              </span>
+            </label>
+            <label class="setting-field">
+              <span class="setting-label">无线网络</span>
+              <span class="setting-control">
+                <span class="check-control"><input type="checkbox" id="fStatusWifi"> 显示 Wi-Fi</span>
+              </span>
+            </label>
+            <label class="setting-field">
+              <span class="setting-label">电池电量</span>
+              <span class="setting-control setting-control-unit">
+                <input type="number" id="fStatusBattery" min="0" max="100" value="80">
+                <span class="muted">%</span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 消息编辑 -->
+      <div class="panel grow" id="panelMessages">
+        <div class="panel-title">
+          消息编辑
+          <span class="panel-actions">
+            <button class="btn sm" data-add="self">+ 我方</button>
+            <button class="btn sm" data-add="customer">+ 客户</button>
+            <button class="btn sm" data-add="self-image">+ 我方图片</button>
+            <button class="btn sm" data-add="customer-image">+ 客户图片</button>
+            <button class="btn sm" data-add="card">+ 小程序卡片</button>
+            <input class="hidden" type="file" id="fNewMessageImage" accept="image/*">
+          </span>
+        </div>
+        <div id="messageList" class="message-list"></div>
+      </div>
+
+      <!-- 导出 -->
+      <div class="panel">
+        <div class="panel-title">导出</div>
+        <div class="form-row review-row">
+          <span id="reviewStatus" class="review-status">待人工确认</span>
+          <button class="btn" id="btnReview">确认当前版本</button>
+        </div>
+        <div class="form-row">
+          <label>倍数</label>
+          <select id="fScale">
+            <option value="2">2x</option>
+            <option value="3" selected>3x 高清</option>
+          </select>
+          <button class="btn primary" id="btnExport" disabled>导出 PNG</button>
+          <span id="exportStatus" class="muted"></span>
+        </div>
+        <div id="exportResult"></div>
+      </div>
+    </div>
+
+    <!-- 右侧实时预览 -->
+    <div class="preview-pane">
+      <div class="preview-head">
+        实时预览 <span class="muted">（与导出共用同一模板，所见即所得）</span>
+      </div>
+      <iframe id="previewFrame" title="仿真预览"></iframe>
+    </div>
+  </section>
+
+  <!-- 知识库：左侧选文档，主区看切片 -->
+  <section class="view hidden" id="viewCorpus">
+    <div class="corpus-workspace">
+      <header class="corpus-hero">
+        <div>
+          <div class="panel-title">知识库</div>
+          <p class="muted">
+            支持 TXT / CSV / DOCX / XLS / XLSX，单文件 ≤ 50MB。上传后自动向量化，AI 生成时检索参考。
+          </p>
+        </div>
+        <div class="corpus-hero-meta muted" id="corpusListMeta"></div>
+      </header>
+
+      <div class="corpus-empty" id="corpusEmpty">
+        <p>从左侧选择一份语料查看切片，或点击「上传语料」添加文件</p>
+      </div>
+
+      <section class="corpus-detail hidden" id="corpusDetail" aria-live="polite">
+        <div class="corpus-detail-head">
+          <div class="corpus-detail-title-wrap">
+            <strong id="corpusDetailTitle">清洗结果</strong>
+            <span class="muted" id="corpusDetailStatus"></span>
+          </div>
+          <div class="corpus-detail-actions" id="corpusDetailActions"></div>
+        </div>
+        <div class="corpus-detail-summary" id="corpusDetailSummary"></div>
+        <div class="corpus-chunks" id="corpusChunks"></div>
+      </section>
+    </div>
+  </section>
+
+</main>
+
+<!-- ── AI 生成弹窗 ─────────────────────────────────── -->
+<div class="modal hidden" id="modalGenerate">
+  <div class="modal-box generate-modal-box">
+    <div class="modal-title">AI 生成对话</div>
+    <div class="form-col">
+      <label>对话方向 / 意图</label>
+      <textarea id="gDirection" rows="4" placeholder="例：客户正在比较两套服务方案，先了解顾虑，再说明差异并约定后续回访"></textarea>
+      <div class="form-row">
+        <label>客户名称</label>
+        <input type="text" id="gCustomerName" maxlength="200" placeholder="例：红红火火" style="flex:1;min-width:120px">
+        <label>我方名称</label>
+        <input type="text" id="gSelfName" maxlength="80" placeholder="例：品牌服务顾问" style="flex:1;min-width:120px">
+      </div>
+      <div class="form-row">
+        <label>界面</label>
+        <select id="gUiType">
+          <option value="wechat">个微</option>
+          <option value="wecom">企微</option>
+        </select>
+        <label>条数</label>
+        <input type="number" id="gCount" value="12" min="2" max="100" style="width:70px">
+        <label>跨度(分钟)</label>
+        <input type="number" id="gSpan" value="60" min="1" max="10080" style="width:80px">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="gCancel">取消</button>
+      <button class="btn primary" id="gSubmit">开始生成</button>
+    </div>
+    <div class="muted" id="gStatus"></div>
+    <div class="generate-loading hidden" id="gLoading" aria-live="polite" aria-busy="true">
+      <div class="generate-loading-card">
+        <span class="generate-spinner" aria-hidden="true"></span>
+        <div class="generate-loading-text">
+          <strong>正在生成对话</strong>
+          <span>正在检索知识库并调用模型，请稍候…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 快捷消息 / 图片表情包素材库 ────────────────── -->
+<div class="modal hidden" id="modalMessageLibrary">
+  <div class="modal-box message-library-box" role="dialog" aria-modal="true" aria-labelledby="messageLibraryTitle">
+    <div class="message-library-head">
+      <div>
+        <div class="modal-title" id="messageLibraryTitle">选择快捷消息</div>
+        <p class="message-library-subtitle" id="messageLibrarySubtitle">选择一条内容，替换当前消息</p>
+      </div>
+      <button class="icon-btn" id="messageLibraryClose" type="button" title="关闭">×</button>
+    </div>
+    <section id="quickReplyLibrary">
+      <form class="library-import-card" id="quickReplyForm">
+        <label class="library-import-label" for="quickReplyInput">批量导入快捷消息</label>
+        <textarea id="quickReplyInput" rows="3" maxlength="100000" placeholder="每行输入一条消息，支持一次粘贴多条内容"></textarea>
+        <div class="library-import-footer">
+          <span>自动忽略空行和重复内容</span>
+          <button class="btn primary library-save" type="submit">保存到列表</button>
+        </div>
+      </form>
+      <div class="library-list-head"><span>已保存的快捷消息</span><span class="library-count" id="quickReplyCount">0 条</span></div>
+      <div class="quick-reply-list" id="quickReplyList"></div>
+    </section>
+    <section class="hidden" id="stickerLibrary">
+      <div class="sticker-upload-card">
+        <input class="hidden" type="file" id="stickerUpload" accept="image/png,image/jpeg,image/webp" multiple>
+        <label class="library-upload" for="stickerUpload"><span class="library-upload-icon">＋</span><span><strong>批量上传图片表情包</strong><small>支持 PNG、JPEG、WebP，可一次选择多张</small></span></label>
+      </div>
+      <div class="library-list-head"><span>我的图片表情包</span><span class="library-count" id="stickerCount">0 张</span></div>
+      <div class="sticker-grid" id="stickerGrid"></div>
+    </section>
+    <div class="library-status muted" id="messageLibraryStatus"></div>
+  </div>
+</div>
+
+<!-- ── 导出图片大图预览 ───────────────────────────── -->
+<div class="export-lightbox hidden" id="exportLightbox" role="dialog" aria-modal="true" aria-label="导出图片预览">
+  <button class="export-lightbox-close" id="exportPreviewClose" type="button" aria-label="关闭预览">×</button>
+  <button class="export-lightbox-nav prev" id="exportPreviewPrev" type="button" aria-label="上一张">‹</button>
+  <figure class="export-lightbox-figure">
+    <img id="exportPreviewImage" src="" alt="导出图片大图预览">
+    <figcaption id="exportPreviewCaption"></figcaption>
+  </figure>
+  <button class="export-lightbox-nav next" id="exportPreviewNext" type="button" aria-label="下一张">›</button>
+</div>
+
+<script src="/web/app.js?v=20260724-chat-bg"></script>
+</body>
+</html>

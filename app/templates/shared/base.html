@@ -1,0 +1,294 @@
+{#
+  仿真界面基础模板：机型外框 + 状态栏 + 导航栏 + 聊天区 + 输入栏。
+
+  渲染上下文（由 renderer.build_scene 组装）：
+    dialogue —— Dialogue ORM 对象
+    device   —— 机型预设 dict（devices.json 中的一项）
+    items    —— [{kind: "marker", text} | {kind: "message", msg, avatar}]
+
+  子模板（wechat/chat.html、wecom/chat.html）通过 theme block 覆盖主题变量。
+#}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>preview</title>
+<style>
+  :root{
+    /* ── 主题变量：由子模板覆盖 ─────────────────────── */
+    --bubble-self:#95ec69;        /* 我方气泡底色 */
+    --bubble-other:#ffffff;       /* 客户气泡底色 */
+    --chat-bg:#ededed;            /* 聊天区背景 */
+    --nav-bg:#ededed;             /* 导航栏背景 */
+    --text:#1a1a1a;               /* 正文文字色 */
+    --message-font-size:17px;      /* 个微消息默认字号 */
+    --message-font-family:{{ dialogue.message_font_family_css|safe }};
+    {% block theme %}{% endblock %}
+    {% if dialogue.message_font_size %}--message-font-size:{{ dialogue.message_font_size }}px;{% endif %}
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{background:transparent;}
+  body{
+    font-family:var(--message-font-family);
+    display:flex;justify-content:center;padding:20px;
+  }
+
+  /* ── 手机外框 ──────────────────────────────────── */
+  .phone{
+    width:{{ device.viewport.width }}px;
+    min-height:{{ device.viewport.height }}px;
+    height:{{ device.viewport.height }}px;
+    background:var(--chat-bg);
+    border-radius:{{ device.corner_radius }}px;
+    overflow:hidden;position:relative;
+    display:flex;flex-direction:column;
+    {% if device.frame != 'bare' %}box-shadow:0 0 0 1px rgba(0,0,0,.08);{% endif %}
+  }
+  /* 系统保存的截图是完整矩形画布，导出时不保留设备外框圆角和阴影。 */
+  .export-mode .phone{border-radius:0;box-shadow:none;}
+
+  /* ── 状态栏 ────────────────────────────────────── */
+  .statusbar{
+    height:{% if device.status_bar and device.status_bar.style == 'ios' %}54px{% else %}30px{% endif %};
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 22px;background:var(--nav-bg);
+    font-size:{% if device.status_bar and device.status_bar.style == 'ios' %}18px{% else %}15px{% endif %};font-weight:600;color:var(--text);
+    position:relative;flex:0 0 auto;
+  }
+  .statusbar .sb-left,.statusbar .sb-right{display:flex;align-items:center;gap:5px;}
+  .statusbar .sb-time{letter-spacing:.3px;}
+  .statusbar svg{display:block;}
+
+  /* ── 导航栏 ────────────────────────────────────── */
+  .navbar{
+    height:50px;background:var(--nav-bg);flex:0 0 auto;
+    display:flex;align-items:center;position:relative;
+    border-bottom:.5px solid rgba(0,0,0,.06);
+  }
+  .navbar .back{margin-left:13px;font-size:32px;color:#111;line-height:1;font-weight:300;}
+  .navbar .title{
+    position:absolute;left:50%;transform:translateX(-50%);
+    font-size:18px;font-weight:500;color:#111;max-width:60%;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .navbar .title .wecom-suffix{color:#5b6a92;font-weight:400;}
+  .navbar .more{margin-left:auto;margin-right:16px;font-size:24px;color:#111;letter-spacing:1px;}
+
+  /* ── 聊天区 ────────────────────────────────────── */
+  .chat{
+    flex:1 1 auto;min-height:0;padding:12px 11px 18px;
+    overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+    background-color:var(--chat-bg);
+    {% if dialogue.ui_type == 'wechat' and dialogue.chat_background %}
+    background-image:url("{{ dialogue.chat_background }}");
+    background-size:cover;
+    background-position:center;
+    background-repeat:no-repeat;
+    {% endif %}
+  }
+  .chat::-webkit-scrollbar{width:0;height:0;}
+  .marker{text-align:center;margin:14px 0;}
+  .marker span{font-size:14px;color:#b0b0b0;padding:1px 6px;}
+  .msg{display:flex;align-items:flex-start;margin:14px 0;gap:10px;}
+  .msg.self{flex-direction:row-reverse;}
+  .avatar{
+    width:42px;height:42px;flex:0 0 42px;border-radius:6px;
+    background:#dfe3e8;position:relative;
+    display:flex;align-items:center;justify-content:center;font-size:22px;
+  }
+  .avatar img{width:100%;height:100%;border-radius:6px;object-fit:cover;display:block;}
+  .message-stack{
+    max-width:{{ device.viewport.width - 126 }}px;
+    display:flex;flex-direction:column;align-items:flex-start;
+  }
+  .msg.self .message-stack{align-items:flex-end;}
+  .bubble{
+    max-width:100%;
+    padding:10px 13px;font-size:var(--message-font-size);font-family:var(--message-font-family);
+    line-height:1.42;color:var(--text);
+    position:relative;border-radius:5px;word-break:break-word;
+  }
+  .msg.other .bubble{background:var(--bubble-other);}
+  .msg.self .bubble{background:var(--bubble-self);}
+  .msg.other .bubble::after{
+    content:"";position:absolute;left:-5px;top:13px;
+    border:6px solid transparent;border-right-color:var(--bubble-other);border-left:0;
+  }
+  .msg.self .bubble::after{
+    content:"";position:absolute;right:-5px;top:13px;
+    border:6px solid transparent;border-left-color:var(--bubble-self);border-right:0;
+  }
+  .quote-strip{
+    max-width:calc(100% - 8px);margin-top:4px;padding:6px 12px;
+    background:#e3e3e3;border-radius:3px;color:#6f6f6f;
+    font-size:13px;font-weight:400;line-height:1.45;word-break:break-word;
+    overflow:hidden;
+  }
+  .quote-strip .quote-text{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+    max-height:2.9em;overflow:hidden;text-overflow:ellipsis;word-break:break-word;
+  }
+  .quote-strip.has-media{
+    min-width:112px;padding:6px 7px 6px 12px;display:flex;align-items:center;gap:8px;
+  }
+  .quote-strip .quote-summary{min-width:0;flex:1;display:flex;align-items:center;overflow:hidden;}
+  .quote-strip .quote-author{flex:0 0 auto;white-space:nowrap;}
+  .quote-strip.has-media .quote-text{
+    display:block;min-width:0;max-height:1.45em;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .quote-mini-icon{width:14px;height:14px;flex:0 0 14px;margin-right:3px;color:#777;}
+  .quote-thumbnail{
+    width:32px;height:32px;flex:0 0 32px;display:block;object-fit:cover;
+    border-radius:2px;background:#d5d5d5;
+  }
+
+  /* ── 图片消息 ──────────────────────────────────── */
+  .image-message{
+    max-width:220px;max-height:300px;border-radius:5px;overflow:hidden;
+    background:transparent;line-height:0;box-shadow:0 1px 1px rgba(0,0,0,.04);
+  }
+  .image-message img{
+    display:block;width:auto;height:auto;max-width:220px;max-height:300px;
+    object-fit:contain;
+  }
+
+  /* ── 小程序卡片 ────────────────────────────────── */
+  .mp-card{width:256px;background:#fff;border-radius:5px;overflow:visible;
+    box-shadow:0 1px 2px rgba(0,0,0,.035);border:0;padding:0;}
+  /* 小程序消息始终使用微信原生白色卡片，不继承我方文字气泡的绿色背景。 */
+  .msg.self .mp-card,.msg.other .mp-card{background:#fff;}
+  .msg.self .mp-card::after{display:block;border-left-color:#fff;}
+  .msg.other .mp-card::after{display:block;border-right-color:#fff;}
+  .mp-head{display:flex;align-items:center;gap:7px;padding:9px 12px 6px;}
+  .mp-head .logo{width:18px;height:18px;flex:0 0 18px;border-radius:50%;background:#07c160;color:#fff;
+    font-size:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .mp-head .logo img{width:100%;height:100%;object-fit:contain;border-radius:0;}
+  .mp-head .name{min-width:0;font-size:13px;color:#858585;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mp-title{padding:0 12px 8px;font-size:16px;line-height:1.38;color:#191919;word-break:break-word;}
+  .mp-img{width:calc(100% - 12px);aspect-ratio:5/4;margin:0 6px;position:relative;overflow:hidden;border-radius:2px;
+    background:linear-gradient(135deg,#f4f5f7,#e9ecf0);
+    display:flex;align-items:center;justify-content:center;}
+  .mp-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .mp-img .ph{color:#b6bcc4;font-size:13px;}
+  .mp-foot{display:flex;align-items:center;gap:6px;padding:8px 10px 9px;}
+  .mp-foot svg{width:12px;height:12px;flex:0 0 12px;color:#858585;display:block;}
+  .mp-foot span{color:#858585;font-size:13px;}
+
+  /* ── 输入栏 ────────────────────────────────────── */
+  .inputbar{
+    display:flex;align-items:center;gap:8px;padding:9px 8px 10px;flex:0 0 auto;
+    background:#f7f7f7;border-top:.5px solid #dcdcdc;
+  }
+  /* 微信语音按钮：细圆环 + 三层声波弧线，不显示扬声器 */
+  .inputbar .voice{width:25px;height:25px;flex:0 0 25px;display:flex;align-items:center;justify-content:center;color:#202020;}
+  .inputbar .voice svg{width:25px;height:25px;display:block;}
+  .inputbar .field{flex:1;height:34px;background:#fff;border-radius:5px;position:relative;}
+  .inputbar .field .mic{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:12px;height:16px;color:#777;}
+  .inputbar .field .mic svg{width:100%;height:100%;display:block;}
+  /* 表情和加号使用 SVG，避免 emoji 字体差异导致的截图失真 */
+  .inputbar .tool-icon{width:28px;height:28px;flex:0 0 28px;color:#202020;display:flex;align-items:center;justify-content:center;}
+  .inputbar .tool-icon svg{width:28px;height:28px;display:block;}
+
+  .preview-mode .inputbar,
+  .preview-mode .inputbar{flex-shrink:0;}
+  {% block extra_styles %}{% endblock %}
+</style>
+</head>
+<body class="{% if export_mode %}export-mode{% else %}preview-mode{% endif %}">
+<div class="phone" data-export-root>
+
+  {# ── 机型外框装饰与状态栏 ─────────────────────── #}
+  {% if device.frame != 'bare' %}
+    {% include 'shared/status_bar.html' %}
+    {% block navigation %}{% include 'shared/nav_bar.html' %}{% endblock %}
+  {% endif %}
+
+  {# ── 聊天区 ───────────────────────────────────── #}
+  <div class="chat {{ 'wecom-chat' if dialogue.ui_type == 'wecom' else 'wechat-chat' }}">
+    {% for item in items %}
+      {% if item.kind == 'marker' %}
+        <div class="marker"><span>{{ item.text }}</span></div>
+      {% else %}
+        {% set msg = item.msg %}
+        <div class="msg {{ 'other' if msg.role == 'customer' else 'self' }}">
+          <div class="avatar">
+            {% if item.avatar %}<img src="{{ item.avatar }}" alt="">
+            {% else %}{{ '👩‍💼' if msg.role == 'self' else '🙂' }}{% endif %}
+          </div>
+          <div class="message-stack">
+            {% if msg.msg_type == 'image' %}
+              <div class="image-message">
+                <img src="{{ msg.content }}" alt="图片消息">
+              </div>
+              {% include 'shared/quote_strip.html' %}
+            {% elif msg.msg_type == 'miniprogram' %}
+              {% set card = msg.card or {} %}
+              <div class="bubble mp-card">
+                <div class="mp-head">
+                  <span class="logo">{% if card.logo %}<img src="{{ card.logo }}" alt="">{% else %}{{ (card.brand or '店')[:1] }}{% endif %}</span>
+                  <span class="name">{{ card.brand or '品牌名' }}</span>
+                </div>
+                <div class="mp-title">{{ card.title or '' }}</div>
+                <div class="mp-img">
+                  {% if card.image %}<img src="{{ card.image }}" alt="">
+                  {% else %}<span class="ph">产品图（可在编辑器上传替换）</span>{% endif %}
+                </div>
+                <div class="mp-foot">
+                  <svg viewBox="0 0 1025 1024" aria-hidden="true">
+                    <path d="M740.672 37.504c156.352 0 283.52 115.584 283.52 258.496 0 44.416-13.056 87.872-36.608 127.04-35.648 57.216-92.672 99.584-161.664 119.744a161.408 161.408 0 0 1-45.184 7.36 52.8 52.8 0 0 1-53.76-52.928c0-29.76 23.68-52.864 53.76-52.864 2.112 0 6.528 0 11.904-2.048 46.336-12.8 82.944-39.168 103.424-74.24 13.952-22.144 20.48-46.72 20.48-72.064 0-83.84-78.72-152.512-174.72-152.512a197.76 197.76 0 0 0-94.72 24.32c-50.816 28.544-80.896 76.16-80.896 128.192v443.904c0 89.984-50.752 172.672-134.848 219.328-45.184 25.408-96 38.272-147.712 38.272-156.288 0-283.52-115.648-283.52-258.56 0-44.352 13.12-87.872 36.608-127.04 35.648-57.216 92.736-99.584 161.664-119.68 19.328-5.312 32.384-7.36 45.184-7.36 30.272 0 53.824 23.36 53.824 52.864a52.8 52.8 0 0 1-53.76 52.928c-2.176 0-6.592 0-11.904 2.048-46.4 13.76-82.944 40.32-103.424 74.176-14.016 22.208-20.48 46.72-20.48 72.128 0 83.84 78.72 152.448 175.616 152.448a197.76 197.76 0 0 0 94.784-24.256c50.752-28.608 80.832-76.224 80.832-128.192V296.192c0-89.984 50.752-172.608 134.848-219.328a283.52 283.52 0 0 1 146.752-39.36z" fill="currentColor"/>
+                  </svg>
+                  <span>{{ card.footer or '小程序' }}</span>
+                </div>
+              </div>
+            {% else %}
+              {% if dialogue.ui_type == 'wecom' %}
+                <div class="bubble wecom-text-bubble">
+                  {% include 'shared/quote_strip.html' %}
+                  <div class="bubble-content">{{ msg.content }}</div>
+                </div>
+              {% else %}
+                <div class="bubble">{{ msg.content }}</div>
+                {% include 'shared/quote_strip.html' %}
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  {# ── 输入栏 ───────────────────────────────────── #}
+  {% block composer %}
+    <div class="inputbar">
+      <div class="voice" aria-hidden="true">
+        <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 12.2c1.2 1 1.2 2.6 0 3.6M12 9.5c2.4 2 2.4 7 0 9M15 7c3.8 3.2 3.8 10.8 0 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+      <div class="field"><span class="mic" aria-hidden="true"><svg viewBox="0 0 18 24"><rect x="5" y="1" width="8" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2 11v1a7 7 0 0 0 14 0v-1M9 19v4M5 23h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span></div>
+      <div class="tool-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9.5" cy="11" r="1.35" fill="currentColor"/><circle cx="18.5" cy="11" r="1.35" fill="currentColor"/><path d="M8.2 16.1c1.5 2.2 3.4 3.3 5.8 3.3s4.3-1.1 5.8-3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+      <div class="tool-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14 7.5v13M7.5 14h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+    </div>
+  {% endblock %}
+</div>
+{% if device.status_bar %}
+<script>
+  (() => {
+    const formatter = new Intl.DateTimeFormat("zh-CN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Asia/Shanghai",
+    });
+    const updateStatusTime = () => {
+      const value = formatter.format(new Date());
+      document.querySelectorAll(".sb-time").forEach((element) => {
+        element.textContent = value;
+      });
+    };
+    updateStatusTime();
+    window.setInterval(updateStatusTime, 1000);
+  })();
+</script>
+{% endif %}
+</body>
+</html>

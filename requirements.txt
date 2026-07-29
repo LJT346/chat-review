@@ -1,0 +1,23 @@
+# ── Web 框架 ──────────────────────────────────────────────
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9        # 文件上传（素材/语料）
+
+# ── 数据库 ────────────────────────────────────────────────
+sqlalchemy>=2.0                # ORM，生产使用 PostgreSQL
+psycopg[binary]>=3.2           # PostgreSQL 驱动
+alembic>=1.13                  # PostgreSQL 结构迁移
+
+# ── AI / RAG ─────────────────────────────────────────────
+openai>=1.30                   # OpenAI 兼容协议（DeepSeek/通义/Kimi 等通用）
+qdrant-client>=1.10            # Qdrant 向量库客户端
+
+# ── 渲染导出 ──────────────────────────────────────────────
+jinja2>=3.1                    # 预览/导出共用模板
+playwright>=1.44               # 无头 Chromium 截图（安装后需执行 playwright install chromium）
+pillow>=10.0                   # 图片校验、长图分页
+
+# ── 语料解析 ──────────────────────────────────────────────
+openpyxl>=3.1                  # XLSX 话术库解析
+xlrd>=2.0.1                    # Excel 97-2003 XLS 话术库解析
+python-docx>=1.1               # DOCX 段落、聊天话术和表格解析

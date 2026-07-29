@@ -1,0 +1,111 @@
+{# 企业微信聊天模板；结构与样式均独立于个人微信。 #}
+{% extends 'shared/base.html' %}
+
+{% block theme %}
+    --bubble-self:#c3e3fa;
+    --bubble-other:#ffffff;
+    --chat-bg:#eef0f4;
+    --nav-bg:#eef0f4;
+    --text:#101010;
+    --message-font-size:16px;
+{% endblock %}
+
+{% block extra_styles %}
+  .wecom-navbar{height:55px;background:var(--nav-bg);border-bottom:.5px solid rgba(0,0,0,.06);padding:0 12px;}
+  .wecom-back{width:28px;height:32px;display:flex;align-items:center;color:#111;}
+  .wecom-back svg{width:25px;height:25px;}
+  .wecom-title-wrap{
+    position:absolute;left:49%;top:5px;transform:translateX(-50%);width:65%;
+    display:flex;flex-direction:column;align-items:center;min-width:0;
+  }
+  .wecom-title{width:100%;font-size:18px;font-weight:500;line-height:25px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .wecom-source{font-size:12px;line-height:17px;color:#1fc653;font-weight:500;}
+  .wecom-nav-actions{margin-left:auto;display:flex;align-items:center;gap:24px;color:#111;}
+  .wecom-contact-icon{width:20px;height:21px;}.wecom-more-icon{width:19px;height:8px;display:block;}
+  .chat{padding:12px 9px 20px;background:var(--chat-bg);}
+  .marker{margin:18px 0;}.marker span{font-size:13px;color:#a8adb3;}
+  .msg{position:relative;margin:18px 0;gap:10px;align-items:flex-start;}
+  .avatar{width:36px;height:36px;flex:0 0 36px;border-radius:5px;font-size:18px;}
+  .avatar img{border-radius:5px;}
+  /* 气泡列：两侧各留头像36+间距10，超长时我方气泡左缘与对方气泡左缘对齐，不越过。 */
+  .message-stack{
+    flex:0 1 auto;min-width:0;
+    max-width:calc(100% - 92px);
+    display:flex;flex-direction:column;align-items:flex-start;
+  }
+  .msg.self .message-stack{align-items:flex-end;}
+  .bubble{padding:9px 12px;border-radius:6px;font-size:var(--message-font-size);font-family:var(--message-font-family);line-height:1.5;}
+  .msg.other .bubble::after{left:-5px;top:11px;border-width:6px;}
+  .msg.self .bubble::after{right:-5px;top:11px;border-width:6px;}
+  /*
+   * 企微文字气泡换行对齐（对齐真机）：
+   * - 气泡整体仍贴头像一侧（左白/右蓝）；
+   * - 气泡宽度随内容收缩，超长时在 max-width 内换行；
+   * - 多行文字始终左对齐，不会随右侧气泡变成右对齐。
+   */
+  .wecom-chat .bubble.wecom-text-bubble{
+    display:block;
+    width:fit-content;
+    max-width:100%;
+    box-sizing:border-box;
+    text-align:left;
+    overflow-wrap:break-word;
+    word-break:break-word;
+  }
+  .wecom-text-bubble .quote-strip{
+    max-width:100%;margin:0 0 8px;padding:7px 10px;border-left:3px solid rgba(101,135,158,.24);
+    border-radius:3px;background:#b5daf4;color:#60798e;font-size:13px;line-height:1.3;
+  }
+  .msg.other .wecom-text-bubble .quote-strip{background:#f5f6f7;color:#737b83;border-left-color:#d9dde1;}
+  .wecom-text-bubble .wecom-quote-miniprogram,
+  .wecom-text-bubble .wecom-quote-text,
+  .wecom-text-bubble .wecom-quote-image{display:flex;flex-direction:column;gap:2px;}
+  .wecom-text-bubble .quote-author{
+    display:block;max-width:100%;color:#69737c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .wecom-quote-text .quote-text{color:#687d8e;line-height:1.3;}
+  .wecom-quote-image-thumbnail{
+    width:44px;height:44px;margin-top:2px;border-radius:4px;display:block;object-fit:cover;background:#dfe3e7;
+  }
+  .wecom-quote-program-row{min-width:0;display:flex;align-items:center;gap:6px;}
+  .wecom-quote-program-icon{width:16px;height:16px;flex:0 0 16px;display:block;}
+  .wecom-quote-program-icon g{transform:translate(205px,205px) scale(.6);transform-origin:0 0;}
+  .wecom-quote-program-title{min-width:0;color:#747d85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .wecom-quote-program-arrow{flex:0 0 auto;margin-left:-3px;color:#747d85;font-size:16px;line-height:1;}
+  .wecom-text-bubble .bubble-content{
+    display:block;width:100%;text-align:left;
+    white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;
+  }
+  /* 企微图片消息按真机缩略展示，横图和竖图均以最长边 140px 为上限。 */
+  .wecom-chat .image-message{max-width:140px;max-height:140px;border-radius:5px;box-shadow:none;}
+  .wecom-chat .image-message img{max-width:140px;max-height:140px;object-fit:contain;}
+  /* 企业微信小程序卡片：独立尺寸与内边距，不影响个人微信的 256px 卡片。 */
+  .mp-card{width:220px;padding:0;border-radius:6px;box-shadow:none;overflow:visible;}
+  .mp-head{gap:7px;padding:10px 12px 7px;}
+  .mp-head .logo{width:18px;height:18px;flex-basis:18px;}
+  .mp-head .name{font-size:12px;color:#8b8f94;}
+  .mp-title{padding:0 12px 8px;font-size:16px;line-height:1.38;color:#151515;}
+  .mp-img{width:calc(100% - 24px);margin:0 12px;aspect-ratio:5/4;border-radius:0;}
+  .mp-foot{margin:9px 12px 0;padding:7px 0 8px;border-top:.5px solid #eceef0;gap:6px;}
+  .mp-foot svg{width:13px;height:13px;flex-basis:13px;color:#6f86e8;}
+  .mp-foot span{font-size:12px;color:#8c9095;}
+  .wecom-composer{flex:0 0 auto;background:#f8f9fa;border-top:.5px solid #dde0e3;}
+  .wecom-shortcuts{height:42px;padding:6px 8px;display:flex;align-items:center;gap:7px;overflow:hidden;white-space:nowrap;}
+  .wecom-shortcut{
+    position:relative;height:29px;padding:0 9px;border-radius:15px;background:#fff;display:inline-flex;
+    align-items:center;gap:5px;color:#25282b;font-size:12px;flex:0 0 auto;
+  }
+  .wecom-shortcut b{width:17px;height:17px;border-radius:5px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10px;}
+  .wecom-service-summary-icon{width:17px;height:17px;flex:0 0 17px;display:block;fill:#20bf55;}
+  .wecom-business-card-icon{width:17px;height:17px;flex:0 0 17px;display:block;}
+  .wecom-payment-request-icon{width:17px;height:17px;flex:0 0 17px;display:block;}
+  .wecom-customer-transfer-icon{width:17px;height:17px;flex:0 0 17px;display:block;}
+  .wecom-shortcut .green{background:#20bf55;}.wecom-shortcut .amber{background:#f5b400;}
+  .wecom-inputbar{height:55px;padding:7px 9px 9px;display:flex;align-items:center;gap:8px;}
+  .wecom-voice,.wecom-tool{width:29px;height:29px;flex:0 0 29px;color:#34393e;display:flex;align-items:center;justify-content:center;}
+  .wecom-voice svg,.wecom-tool svg{width:29px;height:29px;display:block;}
+  .wecom-field{height:38px;flex:1;min-width:0;padding:0 10px;border-radius:5px;background:#fff;color:#b5b9be;font-size:15px;display:flex;align-items:center;}
+{% endblock %}
+
+{% block navigation %}{% include 'wecom/nav_bar.html' %}{% endblock %}
+{% block composer %}{% include 'wecom/composer.html' %}{% endblock %}

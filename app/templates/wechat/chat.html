@@ -1,0 +1,17 @@
+{# 个微（个人微信）聊天模板：绿色我方气泡，继承 shared/base.html 全部结构 #}
+{% extends 'shared/base.html' %}
+
+{% block theme %}
+    --bubble-self:#95ec69;      /* 微信经典绿 */
+    --bubble-other:#ffffff;
+    --chat-bg:#ededed;
+    --nav-bg:#ededed;
+    --text:#181818;
+{% endblock %}
+
+{% block extra_styles %}
+  .marker{margin:16px 0;}
+  /* 个微图片消息按真机缩略展示，保持原始比例且不裁剪。 */
+  .wechat-chat .image-message{max-width:180px;max-height:180px;}
+  .wechat-chat .image-message img{max-width:180px;max-height:180px;object-fit:contain;}
+{% endblock %}

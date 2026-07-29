@@ -1,0 +1,11 @@
+{#
+  聊天导航栏组件：返回箭头 + 联系人标题 + 更多按钮。
+  企微（ui_type=wecom）时标题追加灰蓝色「@微信」后缀，还原企微添加微信客户的样式。
+#}
+<div class="navbar">
+  <span class="back">‹</span>
+  <span class="title">
+    {{ dialogue.title or '聊天' }}{% if dialogue.ui_type == 'wecom' %}<span class="wecom-suffix">@微信</span>{% endif %}
+  </span>
+  <span class="more">···</span>
+</div>

@@ -1,0 +1,67 @@
+[
+  {
+    "id": "iphone15pro",
+    "name": "iPhone 15 Pro",
+    "os": "ios",
+    "viewport": { "width": 393, "height": 852 },
+    "frame": "none",
+    "status_bar": { "style": "ios", "battery": 80, "signal": 4, "network": "5G", "carrier": "", "wifi": false },
+    "corner_radius": 47
+  },
+  {
+    "id": "iphone13",
+    "name": "iPhone 13",
+    "os": "ios",
+    "viewport": { "width": 390, "height": 844 },
+    "frame": "none",
+    "status_bar": { "style": "ios", "battery": 80, "signal": 4, "network": "5G", "carrier": "", "wifi": false },
+    "corner_radius": 44
+  },
+  {
+    "id": "iphonese",
+    "name": "iPhone SE",
+    "os": "ios",
+    "viewport": { "width": 375, "height": 667 },
+    "frame": "none",
+    "status_bar": { "style": "ios", "battery": 80, "signal": 4, "network": "5G", "carrier": "中国移动", "wifi": false },
+    "corner_radius": 0
+  },
+  {
+    "id": "androidgeneric",
+    "name": "Android 通用",
+    "os": "android",
+    "viewport": { "width": 393, "height": 873 },
+    "frame": "none",
+    "status_bar": { "style": "android", "battery": 80, "signal": 4, "network": "5G", "carrier": "", "wifi": true },
+    "corner_radius": 28
+  },
+  {
+    "id": "miui",
+    "name": "小米 / MIUI",
+    "os": "android",
+    "viewport": { "width": 393, "height": 851 },
+    "frame": "none",
+    "status_bar": { "style": "miui", "battery": 80, "signal": 4, "network": "5G", "carrier": "", "wifi": true },
+    "corner_radius": 32
+  },
+  {
+    "id": "none",
+    "name": "无外框（仅聊天区）",
+    "os": "none",
+    "viewport": { "width": 390, "height": 844 },
+    "frame": "bare",
+    "status_bar": null,
+    "corner_radius": 0
+  },
+  {
+    "id": "chat1080x1860",
+    "name": "聊天长图 1080×1860（3x）",
+    "os": "ios",
+    "viewport": { "width": 360, "height": 620 },
+    "frame": "none",
+    "status_bar": { "style": "ios", "battery": 80, "signal": 4, "network": "5G", "carrier": "", "wifi": true },
+    "corner_radius": 0,
+    "output_size": { "width": 1080, "height": 1860 },
+    "recommended_scale": 3
+  }
+]

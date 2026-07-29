@@ -1,0 +1,22 @@
+{# 企业微信专属导航栏：客户名称、微信来源标识及右侧功能入口。 #}
+<div class="navbar wecom-navbar">
+  <span class="wecom-back" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </span>
+  <span class="wecom-title-wrap">
+    <span class="wecom-title">{{ dialogue.title or '客户名称' }}</span>
+    <span class="wecom-source">@微信</span>
+  </span>
+  <span class="wecom-nav-actions" aria-hidden="true">
+    <svg class="wecom-contact-icon" viewBox="0 0 49 51">
+      <path d="M0 0h47v6H0zM0 20h47v5H0zM0 39h14v6H0z" fill="currentColor"/>
+      <rect class="wecom-contact-switch" x="23" y="33" width="26" height="18" rx="9" fill="currentColor"/>
+      <circle class="wecom-contact-switch-dot" cx="40" cy="42" r="6.25" fill="#fff"/>
+    </svg>
+    <svg class="wecom-more-icon" viewBox="0 0 56 12">
+      <circle cx="6" cy="6" r="6"/>
+      <circle cx="28" cy="6" r="6"/>
+      <circle cx="50" cy="6" r="6"/>
+    </svg>
+  </span>
+</div>

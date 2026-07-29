@@ -1,0 +1,126 @@
+# 企微/个微模拟对话素材系统 — Ubuntu Server 部署
+#
+# 说明：
+# - 不启动 PostgreSQL / Qdrant（线上已有，通过 .env 连接）
+# - 启动 API + 知识库 Worker；首次启动自动执行 Alembic 迁移
+# - 部署前：cp .env.example .env，填好密钥与连接串
+#
+# 连接线上数据库 / Qdrant 的两种方式（二选一）：
+#
+# A) 服务监听在宿主机端口（推荐，对应 127.0.0.1:5432 / 6333）
+#    把 .env 中的 127.0.0.1 改成 host.docker.internal：
+#      CHAT_DATABASE_URL=postgresql+psycopg://user:pass@host.docker.internal:5432/chat
+#      CHAT_QDRANT_URL=http://host.docker.internal:6333
+#
+# B) postgres / qdrant 已在某个 Docker 网络内（主机名如 postgres、qdrant）
+#    在 .env 设置 CHAT_INFRA_NETWORK=<网络名>，并用服务名写连接串，然后：
+#      docker compose -f docker-compose.yml -f docker-compose.infra.yml up -d --build
+#
+# 常用命令：
+#   docker compose up -d --build
+#   docker compose logs -f api worker
+#   docker compose run --rm migrate
+
+services:
+  migrate:
+    build:
+      context: .
+      args:
+        # 国内默认 DaoCloud；可在 .env 覆盖 PYTHON_IMAGE
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.m.daocloud.io/library/python:3.12-slim-bookworm}
+    image: chat-app:latest
+    container_name: chat-migrate
+    env_file:
+      - .env
+    environment:
+      CHAT_AUTO_CREATE_SCHEMA: "false"
+      CHAT_KNOWLEDGE_INLINE_JOBS: "false"
+      CHAT_DATA_DIR: /app/data
+    entrypoint: ["/bin/sh", "/app/scripts/docker_migrate.sh"]
+    volumes:
+      - chat_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - app
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.m.daocloud.io/library/python:3.12-slim-bookworm}
+    image: chat-app:latest
+    container_name: chat-api
+    env_file:
+      - .env
+    environment:
+      CHAT_AUTO_CREATE_SCHEMA: "false"
+      CHAT_KNOWLEDGE_INLINE_JOBS: "false"
+      CHAT_DATA_DIR: /app/data
+    command:
+      [
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--proxy-headers",
+        "--forwarded-allow-ips",
+        "*",
+      ]
+    ports:
+      - "${CHAT_HTTP_PORT:-8000}:8000"
+    volumes:
+      - chat_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Playwright Chromium 截图需要足够 /dev/shm
+    shm_size: "1gb"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  worker:
+    build:
+      context: .
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.m.daocloud.io/library/python:3.12-slim-bookworm}
+    image: chat-app:latest
+    container_name: chat-worker
+    env_file:
+      - .env
+    environment:
+      CHAT_AUTO_CREATE_SCHEMA: "false"
+      CHAT_KNOWLEDGE_INLINE_JOBS: "false"
+      CHAT_DATA_DIR: /app/data
+    command:
+      ["python", "-m", "app.workers.knowledge", "--poll-seconds", "1"]
+    volumes:
+      - chat_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  # 持久化上传素材、知识库原件、导出 PNG
+  chat_data:
+
+networks:
+  app:
+    name: chat_app
